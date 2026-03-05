@@ -10,7 +10,7 @@ fi
 
 source .venv/bin/activate
 
-if ! python -c "import dash, dash_cytoscape, networkx" >/dev/null 2>&1; then
+if ! python -c "import dash, dash_cytoscape, networkx, numpy" >/dev/null 2>&1; then
   python -m pip install -r requirements.txt
 fi
 
