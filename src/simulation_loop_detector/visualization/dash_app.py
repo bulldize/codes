@@ -323,11 +323,12 @@ def create_dash_app() -> Dash:
             return current_graph_data, {"nodes": [], "edges": []}, {"node_id": None, "edge_key": None}, error_text
 
     @app.callback(
-        Output("selection-store", "data"),
+        Output("selection-store", "data", allow_duplicate=True),
         Output("selection-output", "children"),
         Input("topology-graph", "tapNodeData"),
         Input("topology-graph", "tapEdgeData"),
         State("selection-store", "data"),
+        prevent_initial_call=True,
     )
     def capture_selection(
         tapped_node_data: Dict[str, Any] | None,
@@ -352,8 +353,8 @@ def create_dash_app() -> Dash:
         return current_selection, "未选择节点或边"
 
     @app.callback(
-        Output("hidden-store", "data"),
-        Output("selection-store", "data"),
+        Output("hidden-store", "data", allow_duplicate=True),
+        Output("selection-store", "data", allow_duplicate=True),
         Input("hide-node-button", "n_clicks"),
         Input("hide-edge-button", "n_clicks"),
         Input("reset-hidden-button", "n_clicks"),
