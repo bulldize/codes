@@ -288,7 +288,7 @@ def create_dash_app() -> Dash:
         Output("hidden-store", "data"),
         Output("selection-store", "data"),
         Output("build-output", "children"),
-        Input("apply-graph-button", n_clicks=0),
+        Input("apply-graph-button", "n_clicks"),
         State("edges-input", "value"),
         State("vertices-input", "value"),
         State("graph-store", "data"),
