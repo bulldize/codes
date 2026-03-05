@@ -7,64 +7,86 @@ def detect_loops_tarjan(
     vertices: Iterable[NodeId],
     edges: Iterable[Edge],
 ) -> TarjanResult:
-    V = set(vertices)
-    E = set(edges)
-    for source_node, target_node in E:
-        V.add(source_node)
-        V.add(target_node)
+    """
+    Iterative implementation of Tarjan's SCC algorithm to avoid RecursionError
+    for large-scale simulation graphs.
+    """
+    v_set = set(vertices)
+    e_set = set(edges)
+    for u, v in e_set:
+        v_set.add(u)
+        v_set.add(v)
 
-    AdjacencyList: Dict[NodeId, List[NodeId]] = {node_id: [] for node_id in V}
-    for source_node, target_node in E:
-        AdjacencyList[source_node].append(target_node)
+    adj = {node: [] for node in v_set}
+    for u, v in e_set:
+        adj[u].append(v)
 
-    DFN: Dict[NodeId, int] = {node_id: 0 for node_id in V}
-    LOW: Dict[NodeId, int] = {node_id: 0 for node_id in V}
-    Stack: List[NodeId] = []
-    InStack: Dict[NodeId, bool] = {node_id: False for node_id in V}
-    DetectedLoops: List[List[NodeId]] = []
-    Timer = 0
+    dfn: Dict[NodeId, int] = {}
+    low: Dict[NodeId, int] = {}
+    stack: List[NodeId] = []
+    in_stack: Set[NodeId] = set()
+    detected_loops: List[List[NodeId]] = []
+    timer = 0
 
-    def StrongConnect(start_node: NodeId) -> None:
-        nonlocal Timer
+    for start_node in v_set:
+        if start_node in dfn:
+            continue
 
-        DFN[start_node] = Timer + 1
-        LOW[start_node] = Timer + 1
-        Timer = Timer + 1
-        Stack.append(start_node)
-        InStack[start_node] = True
+        # (node, next_neighbor_index)
+        call_stack: List[List] = [[start_node, 0]]
+        while call_stack:
+            curr_node, adj_idx = call_stack[-1]
 
-        for adjacent_node in AdjacencyList[start_node]:
-            if DFN[adjacent_node] == 0:
-                StrongConnect(adjacent_node)
-                LOW[start_node] = min(LOW[start_node], LOW[adjacent_node])
-            elif InStack[adjacent_node]:
-                LOW[start_node] = min(LOW[start_node], DFN[adjacent_node])
+            if adj_idx == 0:
+                timer += 1
+                dfn[curr_node] = low[curr_node] = timer
+                stack.append(curr_node)
+                in_stack.add(curr_node)
 
-        if LOW[start_node] == DFN[start_node]:
-            CurrentSCC: List[NodeId] = []
-            while True:
-                node_id = Stack.pop()
-                InStack[node_id] = False
-                CurrentSCC.append(node_id)
-                if node_id == start_node:
+            found_neighbor = False
+            for i in range(adj_idx, len(adj[curr_node])):
+                neighbor = adj[curr_node][i]
+                call_stack[-1][1] = i + 1  # Update index for next time
+
+                if neighbor not in dfn:
+                    call_stack.append([neighbor, 0])
+                    found_neighbor = True
                     break
+                elif neighbor in in_stack:
+                    low[curr_node] = min(low[curr_node], dfn[neighbor])
 
-            has_self_loop = any((node_id, node_id) in E for node_id in CurrentSCC)
-            if len(CurrentSCC) > 1 or has_self_loop:
-                DetectedLoops.append(CurrentSCC)
+            if found_neighbor:
+                continue
 
-    for start_node in V:
-        if DFN[start_node] == 0:
-            StrongConnect(start_node)
+            # Post-order: update low link and check for SCC
+            if low[curr_node] == dfn[curr_node]:
+                scc = []
+                while True:
+                    node = stack.pop()
+                    in_stack.remove(node)
+                    scc.append(node)
+                    if node == curr_node:
+                        break
+                
+                # A loop is an SCC with size > 1 OR a self-loop
+                has_self_loop = (curr_node, curr_node) in e_set
+                if len(scc) > 1 or has_self_loop:
+                    detected_loops.append(scc)
+
+            # Pop current node and update caller's low link
+            call_stack.pop()
+            if call_stack:
+                caller_node = call_stack[-1][0]
+                low[caller_node] = min(low[caller_node], low[curr_node])
 
     return TarjanResult(
-        DFN=DFN,
-        LOW=LOW,
-        Stack=Stack,
-        InStack=InStack,
-        Timer=Timer,
-        DetectedLoops=DetectedLoops,
-        AdjacencyList=AdjacencyList,
+        dfn=dfn,
+        low=low,
+        stack=stack,
+        in_stack=in_stack,
+        timer=timer,
+        detected_loops=detected_loops,
+        adjacency_list=adj,
     )
 
 
@@ -74,9 +96,9 @@ def extract_loop_edges(
 ) -> Set[Edge]:
     loop_node_groups = [set(loop_nodes) for loop_nodes in detected_loops]
     loop_edges: Set[Edge] = set()
-    for source_node, target_node in set(edges):
-        for loop_node_group in loop_node_groups:
-            if source_node in loop_node_group and target_node in loop_node_group:
-                loop_edges.add((source_node, target_node))
+    for u, v in set(edges):
+        for group in loop_node_groups:
+            if u in group and v in group:
+                loop_edges.add((u, v))
                 break
     return loop_edges

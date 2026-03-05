@@ -87,33 +87,33 @@ def _deserialize_graph(graph_data: Dict[str, Any]) -> Tuple[List[NodeId], List[E
 
 def _format_analysis(snapshot: AnalysisSnapshot, hidden_nodes: Sequence[NodeId], hidden_edges: Sequence[Edge]) -> str:
     payload = {
-        "HasLoop": snapshot.HasLoop,
-        "DetectedLoops": [stringify_node_list(loop_nodes) for loop_nodes in snapshot.DetectedLoops],
-        "LoopEdges": stringify_edge_list(snapshot.LoopEdges),
-        "ActiveVertices": stringify_node_list(snapshot.active_vertices),
-        "ActiveEdges": stringify_edge_list(snapshot.active_edges),
-        "HiddenNodes": stringify_node_list(hidden_nodes),
-        "HiddenEdges": stringify_edge_list(hidden_edges),
+        "has_loop": snapshot.has_loop,
+        "detected_loops": [stringify_node_list(loop_nodes) for loop_nodes in snapshot.detected_loops],
+        "loop_edges": stringify_edge_list(snapshot.loop_edges),
+        "active_vertices": stringify_node_list(snapshot.active_vertices),
+        "active_edges": stringify_edge_list(snapshot.active_edges),
+        "hidden_nodes": stringify_node_list(hidden_nodes),
+        "hidden_edges": stringify_edge_list(hidden_edges),
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
 def _format_suggestion(snapshot: AnalysisSnapshot) -> str:
     payload = {
-        "SuggestedBreakEdge": (
+        "suggested_break_edge": (
             f"{repr(snapshot.suggested_break_edge[0])} -> {repr(snapshot.suggested_break_edge[1])}"
             if snapshot.suggested_break_edge is not None
             else None
         ),
-        "GreedyFeedbackArcSet": stringify_edge_list(snapshot.greedy_feedback_arc_set),
-        "BreaksAllLoopsAfterGreedy": snapshot.breaks_all_loops_after_greedy,
+        "greedy_feedback_arc_set": stringify_edge_list(snapshot.greedy_feedback_arc_set),
+        "breaks_all_loops_after_greedy": snapshot.breaks_all_loops_after_greedy,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
 def _build_cytoscape_elements(snapshot: AnalysisSnapshot) -> List[Dict[str, Any]]:
-    loop_node_set = {node_id for loop_nodes in snapshot.DetectedLoops for node_id in loop_nodes}
-    loop_edge_set = set(snapshot.LoopEdges)
+    loop_node_set = {node_id for loop_nodes in snapshot.detected_loops for node_id in loop_nodes}
+    loop_edge_set = set(snapshot.loop_edges)
 
     graph_model = nx.DiGraph()
     for node_id in snapshot.active_vertices:
@@ -288,7 +288,7 @@ def create_dash_app() -> Dash:
         Output("hidden-store", "data"),
         Output("selection-store", "data"),
         Output("build-output", "children"),
-        Input("apply-graph-button", "n_clicks"),
+        Input("apply-graph-button", n_clicks=0),
         State("edges-input", "value"),
         State("vertices-input", "value"),
         State("graph-store", "data"),

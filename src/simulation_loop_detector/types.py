@@ -7,30 +7,30 @@ Edge = Tuple[NodeId, NodeId]
 
 @dataclass(slots=True)
 class GraphData:
-    V: Set[NodeId]
-    E: Set[Edge]
-    AdjacencyList: Dict[NodeId, List[NodeId]]
+    v: Set[NodeId]
+    e: Set[Edge]
+    adjacency_list: Dict[NodeId, List[NodeId]]
 
 
 @dataclass(slots=True)
 class KahnResult:
-    InDegreeMap: Dict[NodeId, int]
-    AdjacencyList: Dict[NodeId, List[NodeId]]
-    ProcessQueue: List[NodeId]
-    ResultList: List[NodeId]
-    SortedCount: int
-    HasLoop: bool
+    in_degree_map: Dict[NodeId, int]
+    adjacency_list: Dict[NodeId, List[NodeId]]
+    process_queue: List[NodeId]
+    result_list: List[NodeId]
+    sorted_count: int
+    has_loop: bool
 
 
 @dataclass(slots=True)
 class TarjanResult:
-    DFN: Dict[NodeId, int]
-    LOW: Dict[NodeId, int]
-    Stack: List[NodeId]
-    InStack: Dict[NodeId, bool]
-    Timer: int
-    DetectedLoops: List[List[NodeId]]
-    AdjacencyList: Dict[NodeId, List[NodeId]]
+    dfn: Dict[NodeId, int]
+    low: Dict[NodeId, int]
+    stack: List[NodeId]
+    in_stack: Set[NodeId]
+    timer: int
+    detected_loops: List[List[NodeId]]
+    adjacency_list: Dict[NodeId, List[NodeId]]
 
 
 @dataclass(slots=True)

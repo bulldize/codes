@@ -6,7 +6,10 @@ from simulation_loop_detector.types import BreakEdgeCandidate, BreakSuggestionRe
 
 
 def _edge_sort_key(edge: Edge) -> Tuple[str, str]:
-    return (repr(edge[0]), repr(edge[1]))
+    """
+    Ensures stable sorting for idempotent algorithm results.
+    """
+    return (str(edge[0]), str(edge[1]))
 
 
 def _evaluate_edge_removal(
@@ -16,28 +19,28 @@ def _evaluate_edge_removal(
     original_loop_count: int,
 ) -> BreakEdgeCandidate:
     filtered_edges = {edge for edge in edges if edge != edge_to_remove}
-    tarjan_result = detect_loops_tarjan(vertices, filtered_edges)
-    loop_count_after = len(tarjan_result.DetectedLoops)
-    loop_nodes_after = sum(len(loop_nodes) for loop_nodes in tarjan_result.DetectedLoops)
-    kahn_result = detect_loop_kahn(vertices, filtered_edges)
+    tarjan_res = detect_loops_tarjan(vertices, filtered_edges)
+    loop_count_after = len(tarjan_res.detected_loops)
+    loop_nodes_after = sum(len(loop_nodes) for loop_nodes in tarjan_res.detected_loops)
+    kahn_res = detect_loop_kahn(vertices, filtered_edges)
 
     return BreakEdgeCandidate(
         edge=edge_to_remove,
         remaining_loop_count=loop_count_after,
         remaining_loop_nodes=loop_nodes_after,
         eliminated_loops=original_loop_count - loop_count_after,
-        breaks_all_loops=not kahn_result.HasLoop,
+        breaks_all_loops=not kahn_res.has_loop,
     )
 
 
 def _select_best_candidate(candidates: List[BreakEdgeCandidate]) -> BreakEdgeCandidate:
     return min(
         candidates,
-        key=lambda candidate: (
-            candidate.remaining_loop_count,
-            candidate.remaining_loop_nodes,
-            -candidate.eliminated_loops,
-            _edge_sort_key(candidate.edge),
+        key=lambda c: (
+            c.remaining_loop_count,
+            c.remaining_loop_nodes,
+            -c.eliminated_loops,
+            _edge_sort_key(c.edge),
         ),
     )
 
@@ -46,9 +49,9 @@ def _greedy_feedback_arc_set(vertices: Set[NodeId], edges: Set[Edge]) -> List[Ed
     working_edges = set(edges)
     removed_edges: List[Edge] = []
 
-    while detect_loop_kahn(vertices, working_edges).HasLoop:
-        tarjan_result = detect_loops_tarjan(vertices, working_edges)
-        candidate_edge_set = extract_loop_edges(working_edges, tarjan_result.DetectedLoops)
+    while detect_loop_kahn(vertices, working_edges).has_loop:
+        tarjan_res = detect_loops_tarjan(vertices, working_edges)
+        candidate_edge_set = extract_loop_edges(working_edges, tarjan_res.detected_loops)
         if not candidate_edge_set:
             break
 
@@ -57,7 +60,7 @@ def _greedy_feedback_arc_set(vertices: Set[NodeId], edges: Set[Edge]) -> List[Ed
                 vertices=vertices,
                 edges=working_edges,
                 edge_to_remove=edge_item,
-                original_loop_count=len(tarjan_result.DetectedLoops),
+                original_loop_count=len(tarjan_res.detected_loops),
             )
             for edge_item in sorted(candidate_edge_set, key=_edge_sort_key)
         ]
@@ -72,14 +75,14 @@ def suggest_break_edges(
     vertices: Iterable[NodeId],
     edges: Iterable[Edge],
 ) -> BreakSuggestionResult:
-    normalized_vertices = set(vertices)
-    normalized_edges = set(edges)
-    for source_node, target_node in normalized_edges:
-        normalized_vertices.add(source_node)
-        normalized_vertices.add(target_node)
+    v_set = set(vertices)
+    e_set = set(edges)
+    for u, v in e_set:
+        v_set.add(u)
+        v_set.add(v)
 
-    tarjan_result = detect_loops_tarjan(normalized_vertices, normalized_edges)
-    if not tarjan_result.DetectedLoops:
+    tarjan_res = detect_loops_tarjan(v_set, e_set)
+    if not tarjan_res.detected_loops:
         return BreakSuggestionResult(
             recommended_edge=None,
             candidate_rankings=[],
@@ -87,35 +90,35 @@ def suggest_break_edges(
             breaks_all_loops=True,
         )
 
-    candidate_edge_set = extract_loop_edges(normalized_edges, tarjan_result.DetectedLoops)
+    candidate_edge_set = extract_loop_edges(e_set, tarjan_res.detected_loops)
     candidate_rankings = [
         _evaluate_edge_removal(
-            vertices=normalized_vertices,
-            edges=normalized_edges,
+            vertices=v_set,
+            edges=e_set,
             edge_to_remove=edge_item,
-            original_loop_count=len(tarjan_result.DetectedLoops),
+            original_loop_count=len(tarjan_res.detected_loops),
         )
         for edge_item in sorted(candidate_edge_set, key=_edge_sort_key)
     ]
     candidate_rankings.sort(
-        key=lambda candidate: (
-            candidate.remaining_loop_count,
-            candidate.remaining_loop_nodes,
-            -candidate.eliminated_loops,
-            _edge_sort_key(candidate.edge),
+        key=lambda c: (
+            c.remaining_loop_count,
+            c.remaining_loop_nodes,
+            -c.eliminated_loops,
+            _edge_sort_key(c.edge),
         ),
     )
 
-    greedy_feedback_arc_set = _greedy_feedback_arc_set(normalized_vertices, normalized_edges)
+    greedy_fas = _greedy_feedback_arc_set(v_set, e_set)
     edge_set_after_greedy = {
-        edge_item for edge_item in normalized_edges if edge_item not in set(greedy_feedback_arc_set)
+        e for e in e_set if e not in set(greedy_fas)
     }
-    breaks_all_loops = not detect_loop_kahn(normalized_vertices, edge_set_after_greedy).HasLoop
+    breaks_all_loops = not detect_loop_kahn(v_set, edge_set_after_greedy).has_loop
 
     recommended_edge = candidate_rankings[0].edge if candidate_rankings else None
     return BreakSuggestionResult(
         recommended_edge=recommended_edge,
         candidate_rankings=candidate_rankings,
-        greedy_feedback_arc_set=greedy_feedback_arc_set,
+        greedy_feedback_arc_set=greedy_fas,
         breaks_all_loops=breaks_all_loops,
     )
